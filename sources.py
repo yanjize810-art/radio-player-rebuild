@@ -1,0 +1,166 @@
+# -*- coding: utf-8 -*-
+"""磁力搜索：各搜索源"""
+import socket, time, re, threading
+import xml.etree.ElementTree as ET
+from urllib.parse import quote
+
+import requests
+
+UA = {"User-Agent": "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36"}
+TRACKERS = [
+    "udp://tracker.opentrackr.org:1337/announce",
+    "udp://open.stealth.si:80/announce",
+    "udp://tracker.torrent.eu.org:451/announce",
+    "udp://exodus.desync.com:6969/announce",
+    "udp://open.demonii.com:1337/announce",
+]
+
+COMMON_PROXIES = [
+    (7890, "http", "Clash / FlClash"),
+    (7897, "http", "Mihomo / Clash Verge"),
+    (10809, "http", "v2rayNG HTTP"),
+    (2081, "http", "NekoBox HTTP"),
+    (8080, "http", "通用 HTTP"),
+    (10808, "socks5h", "v2rayNG SOCKS5"),
+    (2080, "socks5h", "NekoBox SOCKS5"),
+    (1080, "socks5h", "通用 SOCKS5"),
+]
+
+
+def is_port_open(port):
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=0.3):
+            return True
+    except OSError:
+        return False
+
+
+def make_magnet(h, name=""):
+    m = f"magnet:?xt=urn:btih:{h}"
+    if name:
+        m += "&dn=" + quote(name)
+    for t in TRACKERS:
+        m += "&tr=" + quote(t, safe="")
+    return m
+
+
+def human_size(n):
+    try:
+        n = float(n)
+    except Exception:
+        return "?"
+    for u in ["B", "KB", "MB", "GB", "TB"]:
+        if n < 1024:
+            return f"{n:.1f} {u}" if u != "B" else f"{int(n)} B"
+        n /= 1024
+    return f"{n:.1f} PB"
+
+
+def _item(name, h, size, seeders, leechers, date, src, magnet=None):
+    h = (h or "").strip().lower()
+    return {"name": name or "(无名)", "hash": h, "size": int(size or 0),
+            "seeders": int(seeders or 0), "leechers": int(leechers or 0),
+            "date": date or "", "source": src, "magnet": magnet or make_magnet(h, name)}
+
+
+def s_knaben(q, sess, timeout):
+    body = {"search_type": "100%", "search_field": "title", "query": q, "order_by": "seeders",
+            "order_direction": "desc", "size": 100, "hide_unsafe": True, "hide_xxx": True}
+    r = sess.post("https://api.knaben.org/v1", json=body, timeout=timeout)
+    r.raise_for_status()
+    out = []
+    for x in r.json().get("hits", []):
+        if not x.get("hash"):
+            continue
+        m = re.search(r"\d{4}-\d{2}-\d{2}", x.get("date") or ""); d = m.group(0) if m else ""
+        out.append(_item(x.get("title"), x["hash"], x.get("bytes"), x.get("seeders"),
+                         x.get("peers"), d, "Knaben", x.get("magnetUrl")))
+    return out
+
+
+def s_tcsv(q, sess, timeout):
+    r = sess.get("https://torrents-csv.com/service/search", params={"q": q, "size": 50}, timeout=timeout)
+    r.raise_for_status()
+    out = []
+    for x in r.json().get("torrents", []):
+        d = time.strftime("%Y-%m-%d", time.gmtime(x.get("created_unix") or 0))
+        out.append(_item(x.get("name"), x.get("infohash"), x.get("size_bytes"),
+                         x.get("seeders"), x.get("leechers"), d, "Torrents-CSV"))
+    return out
+
+
+def s_nyaa(q, sess, timeout):
+    r = sess.get("https://nyaa.si/", params={"page": "rss", "q": q}, timeout=timeout)
+    r.raise_for_status()
+    ns = {"nyaa": "https://nyaa.si/xmlns/nyaa"}
+    out = []
+    for it in ET.fromstring(r.content).iter("item"):
+        g = lambda k: (it.findtext(k, default="", namespaces=ns) or "").strip()
+        size_txt = g("nyaa:size")
+        out.append(_item(g("title"), g("nyaa:infoHash"), parse_size(size_txt), g("nyaa:seeders"),
+                         g("nyaa:leechers"), _rfc_date(g("pubDate")), "Nyaa"))
+    return out
+
+
+def s_tpb(q, sess, timeout):
+    r = sess.get("https://apibay.org/q.php", params={"q": q, "cat": "0"}, timeout=timeout)
+    r.raise_for_status()
+    out = []
+    for x in r.json():
+        h = x.get("info_hash", "")
+        if not h or set(h) == {"0"}:
+            continue
+        d = time.strftime("%Y-%m-%d", time.gmtime(int(x.get("added") or 0)))
+        out.append(_item(x.get("name"), h, x.get("size"), x.get("seeders"), x.get("leechers"), d, "海盗湾"))
+    return out
+
+
+def parse_size(t):
+    m = re.match(r"([\d.]+)\s*([KMGT]?i?B)", t or "")
+    if not m:
+        return 0
+    mul = {"B": 1, "KiB": 1024, "MiB": 1024**2, "GiB": 1024**3, "TiB": 1024**4,
+           "KB": 1000, "MB": 1000**2, "GB": 1000**3, "TB": 1000**4}.get(m.group(2), 1)
+    return int(float(m.group(1)) * mul)
+
+
+def _rfc_date(t):
+    try:
+        return time.strftime("%Y-%m-%d", time.strptime(t[5:16], "%d %b %Y"))
+    except Exception:
+        return ""
+
+
+SOURCES = [("Knaben 聚合", s_knaben), ("Torrents-CSV", s_tcsv), ("Nyaa 动漫", s_nyaa), ("海盗湾", s_tpb)]
+
+
+def search(q, enabled, proxy=None, timeout=20, log=print):
+    sess = requests.Session()
+    sess.headers.update(UA)
+    if proxy:
+        sess.proxies = {"http": proxy, "https": proxy}
+    results, lock = [], threading.Lock()
+
+    def run(name, fn):
+        t0 = time.time()
+        try:
+            r = fn(q, sess, timeout)
+            with lock:
+                results.extend(r)
+            log(f"[+] {name}: {len(r)} 条（{time.time() - t0:.1f} 秒）")
+        except Exception as e:
+            log(f"[!] {name} 失败: {type(e).__name__}: {str(e)[:120]}")
+
+    ths = [threading.Thread(target=run, args=(n, f), daemon=True) for n, f in SOURCES if n in enabled]
+    for t in ths:
+        t.start()
+    for t in ths:
+        t.join(timeout + 5)
+    best = {}
+    for x in results:
+        k = x["hash"] or x["name"]
+        if k not in best or x["seeders"] > best[k]["seeders"]:
+            if k in best:
+                x["source"] = best[k]["source"] + "/" + x["source"] if x["source"] not in best[k]["source"] else best[k]["source"]
+            best[k] = x
+    return sorted(best.values(), key=lambda x: (x["seeders"], x["size"]), reverse=True)

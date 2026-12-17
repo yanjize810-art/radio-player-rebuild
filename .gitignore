@@ -1,0 +1,4 @@
+libs/
+.buildozer/
+bin/
+__pycache__/
