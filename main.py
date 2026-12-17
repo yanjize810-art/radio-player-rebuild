@@ -354,7 +354,9 @@ class Root(BoxLayout):
         for x in self.items[self.shown:self.shown + PAGE]:
             meta = (f"{sources.human_size(x['size'])}  ·  做种 {x['seeders']}  ·  下载 {x['leechers']}"
                     f"  ·  {x['date'] or '日期未知'}  ·  {x['source']}")
-            self.ids.results.add_widget(Factory.ResultCard(name=x["name"], meta=meta, magnet=x["magnet"]))
+            c = Factory.ResultCard()
+            c.name, c.meta, c.magnet = x["name"], meta, x["magnet"]
+            self.ids.results.add_widget(c)
         self.shown += PAGE
         self.has_more = self.shown < len(self.items)
 
@@ -398,6 +400,26 @@ def toast(msg):
         except Exception:
             pass
     print(msg)
+
+
+from kivy.base import ExceptionHandler, ExceptionManager
+
+
+class _Guard(ExceptionHandler):
+    def handle_exception(self, inst):
+        import traceback
+        msg = "".join(traceback.format_exception(type(inst), inst, inst.__traceback__))[-600:]
+        print(msg)
+        try:
+            app = App.get_running_app()
+            app.root.busy = False
+            app.root.status = "出错了（已拦截，没闪退）：\n" + msg
+        except Exception:
+            pass
+        return ExceptionManager.PASS
+
+
+ExceptionManager.add_handler(_Guard())
 
 
 class MagnetApp(App):
