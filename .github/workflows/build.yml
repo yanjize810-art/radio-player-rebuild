@@ -43,6 +43,16 @@ jobs:
           restore-keys: |
             buildozer-global-
 
+      - name: Prepare Android SDK (stable build-tools)
+        run: |
+          SDK_ROOT="$HOME/.buildozer/android/platform/android-sdk"
+          mkdir -p "$SDK_ROOT"
+          SDKMANAGER="$(ls $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager 2>/dev/null | head -1)"
+          echo "sdkmanager: $SDKMANAGER"
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses || true
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-33" "build-tools;34.0.0"
+          ls "$SDK_ROOT/build-tools"
+
       - name: Build debug APK
         run: buildozer android debug
         env:
