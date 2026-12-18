@@ -215,10 +215,21 @@ def s_mikan(q, sess, timeout):
     return out
 
 
+STOP = {"the", "a", "an", "of", "and", "to", "in", "on", "for", "with", "by", "at", "is"}
+
+
+def _norm(t):
+    return re.sub(r"[^0-9a-z\u3040-\u30ff\u3400-\u9fff]+", " ", (t or "").lower())
+
+
 def relevant(name, q):
-    n = (name or "").lower().replace(".", " ").replace("_", " ")
-    toks = [x for x in re.split(r"\s+", q.lower().replace(".", " ")) if x]
-    return all(t in n for t in toks)
+    n = _norm(name)
+    toks = [x for x in _norm(q).split() if x not in STOP] or _norm(q).split()
+    if not toks:
+        return True
+    hit = sum(1 for t in toks if t in n)
+    need = len(toks) if len(toks) <= 2 else max(2, int(len(toks) * 0.7 + 0.5))
+    return hit >= need
 
 
 def parse_size(t):
@@ -273,4 +284,18 @@ def search(q, enabled, proxy=None, timeout=20, log=print):
             if k in best:
                 x["source"] = best[k]["source"] + "/" + x["source"] if x["source"] not in best[k]["source"] else best[k]["source"]
             best[k] = x
-    return sorted(best.values(), key=lambda x: (x["seeders"], x["size"]), reverse=True)
+    items = list(best.values())
+    try:
+        import scrape
+        t0 = time.time()
+        live = scrape.scrape([x["hash"] for x in items])
+        for x in items:
+            v = live.get(x["hash"])
+            if v:
+                x["seeders"] = max(x["seeders"], v[0])
+                x["leechers"] = max(x["leechers"], v[1])
+                x["live"] = True
+        log(f"[+] 实时活跃度: 查到 {len(live)}/{len(items)} 个（{time.time() - t0:.1f} 秒）")
+    except Exception as e:
+        log(f"[!] 实时活跃度查询失败: {e}")
+    return sorted(items, key=lambda x: (x["seeders"], x["size"]), reverse=True)

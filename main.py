@@ -181,7 +181,7 @@ KV = r'''
                     spacing: dp(6)
                 GridLayout:
                     id: sorts
-                    cols: 3
+                    cols: 4
                     size_hint_y: None
                     height: self.minimum_height
                     spacing: dp(6)
@@ -256,6 +256,10 @@ class Root(BoxLayout):
             b.bind(on_release=lambda w: self.resort())
             self.sort_btns.append(b)
             self.ids.sorts.add_widget(b)
+        self.alive_btn = Factory.Pill(text="隐藏死种")
+        self.alive_btn.state = "down"
+        self.alive_btn.bind(on_release=lambda w: self.resort())
+        self.ids.sorts.add_widget(self.alive_btn)
         self.ids.proxy.text = self.load_cfg()
 
     # ---------- config ----------
@@ -336,7 +340,8 @@ class Root(BoxLayout):
         self.items = res
         detail = "；".join(x.lstrip("[+!] ") for x in self.logs)
         if res:
-            self.status = f"「{q}」共 {len(res)} 条。{detail}"
+            alive = sum(1 for x in res if x["seeders"] > 0)
+            self.status = f"「{q}」共 {len(res)} 条，有人做种的 {alive} 条。{detail}"
         else:
             hint = "，多半是没开代理" if all("失败" in x for x in self.logs) else "，这些源里没有，试试英文片名或换个关键词"
             self.status = f"没搜到结果{hint}。{detail}"
@@ -351,14 +356,20 @@ class Root(BoxLayout):
         self.show_more()
 
     def show_more(self):
-        for x in self.items[self.shown:self.shown + PAGE]:
-            meta = (f"{sources.human_size(x['size'])}  ·  做种 {x['seeders']}  ·  下载 {x['leechers']}"
+        view = self.view()
+        for x in view[self.shown:self.shown + PAGE]:
+            meta = (f"{sources.human_size(x['size'])}  ·  做种 {x['seeders']}{'（实时）' if x.get('live') else ''}  ·  下载 {x['leechers']}"
                     f"  ·  {x['date'] or '日期未知'}  ·  {x['source']}")
             c = Factory.ResultCard()
             c.name, c.meta, c.magnet = x["name"], meta, x["magnet"]
             self.ids.results.add_widget(c)
         self.shown += PAGE
-        self.has_more = self.shown < len(self.items)
+        self.has_more = self.shown < len(view)
+
+    def view(self):
+        if self.alive_btn.state == "down":
+            return [x for x in self.items if x["seeders"] > 0]
+        return self.items
 
     def copy(self, magnet):
         from kivy.core.clipboard import Clipboard
