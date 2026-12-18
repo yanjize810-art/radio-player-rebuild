@@ -67,6 +67,22 @@
     <div class="player-bar-end">
       <button
         type="button"
+        class="btn-check"
+        aria-label="打开频道问题检测工具"
+        title="频道检测"
+        @click="emit('open-check')"
+      >
+        <svg
+          class="ic-check"
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+        >
+          <path d="M3 12h4l2.2-6 4 12 2.3-6H21" />
+        </svg>
+        <span>检测</span>
+      </button>
+      <button
+        type="button"
         class="btn-icon btn-icon--history"
         aria-label="收听记录"
         title="收听记录"
@@ -98,7 +114,8 @@ const emit = defineEmits([
   'toggle-play',
   'toggle-mute',
   'update:volumePercent',
-  'open-history'
+  'open-history',
+  'open-check'
 ])
 
 const artBroken = ref(false)
@@ -167,7 +184,42 @@ watch(
   justify-self: end;
   display: flex;
   align-items: center;
+  gap: 8px;
   flex-shrink: 0;
+}
+
+.btn-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 76px;
+  height: 44px;
+  padding: 0 13px;
+  border: 1px solid color-mix(in srgb, var(--accent) 42%, var(--border));
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--accent-dim), var(--bg-card));
+  color: var(--accent);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.1);
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.12s, box-shadow 0.12s;
+}
+.btn-check:hover { box-shadow: 0 8px 22px rgba(15, 23, 42, 0.14); }
+.btn-check:active { transform: scale(0.96); }
+.btn-check:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.ic-check {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .btn-icon--history {
@@ -320,11 +372,12 @@ watch(
 }
 
 .btn-icon {
-  width: 32px;
-  height: 32px;
-  border: none;
-  border-radius: 8px;
-  background: transparent;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: linear-gradient(145deg, var(--bg-card), var(--surface-muted));
+  box-shadow: 0 5px 16px rgba(15, 23, 42, 0.08);
   color: var(--text-muted);
   cursor: pointer;
   display: flex;

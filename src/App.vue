@@ -91,6 +91,16 @@
         @toggle-mute="muted = !muted"
         @update:volume-percent="volumePercent = $event"
         @open-history="mainView = 'history'"
+        @open-check="channelCheckOpen = true"
+      />
+      <NetRadioChannelCheck
+        :open="channelCheckOpen"
+        :current="current"
+        :is-playing="playing"
+        :favorite-stations="favoriteStations"
+        :list-stations="filteredStations"
+        @close="channelCheckOpen = false"
+        @play="selectStation"
       />
     </div>
   </div>
@@ -116,6 +126,7 @@ import NetRadioToolbar from './views/net-radio/NetRadioToolbar.vue'
 import NetRadioStage from './views/net-radio/NetRadioStage.vue'
 import NetRadioStationGrid from './views/net-radio/NetRadioStationGrid.vue'
 import NetRadioPlayerBar from './views/net-radio/NetRadioPlayerBar.vue'
+import NetRadioChannelCheck from './views/net-radio/NetRadioChannelCheck.vue'
 import NetRadioSettings from './views/net-radio/NetRadioSettings.vue'
 import NetRadioHistory from './views/net-radio/NetRadioHistory.vue'
 import { getRadioContinentNav } from './data/radioContinentNav'
@@ -140,6 +151,7 @@ const { vinylBaseColor, vinylSpinSpeed, showSpectrum, showTonearm } =
   useVinylAppearance()
 
 const sidebarOpen = ref(window.innerWidth > 768)
+const channelCheckOpen = ref(false)
 const mainView = ref('home')
 const activeNavKey = ref('all')
 const query = ref('')
@@ -232,6 +244,10 @@ const filteredStations = computed(() => {
   }
   return list
 })
+
+const favoriteStations = computed(() =>
+  stationsCatalog.value.filter((s) => isFavorite(stationMergeKey(s)))
+)
 
 /** 将目录原始字段整理成 NetRadioStationGrid 所需的行结构（封面、副标题、raw 回传） */
 const gridStations = computed(() =>
@@ -337,7 +353,9 @@ function metaLine (s) {
     .trim()
   if (g) parts.push(g)
   if (s.bitrate) parts.push(`${s.bitrate} kbps`)
-  if (s.codec) parts.push(s.codec)
+  const codec = String(s.codec || '').trim().toUpperCase()
+  if (codec && codec !== 'UNKNOWN') parts.push(codec)
+  else if (s.hls === 1) parts.push('HLS')
   if (s.listeners && !s.lastPlaying) {
     parts.push(`${s.listeners} 收听`)
   }

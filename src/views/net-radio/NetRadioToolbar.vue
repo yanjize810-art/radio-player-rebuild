@@ -20,7 +20,24 @@
         :aria-label="theme === 'dark' ? '切换到浅色模式' : '切换到深色模式'"
         @click="emit('toggle-theme')"
       >
-        <span class="theme-toggle-icon" :data-theme="theme" aria-hidden="true" />
+        <svg
+          v-if="theme === 'light'"
+          class="theme-toggle-svg"
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+        >
+          <path d="M20.8 14.2A8.7 8.7 0 0 1 9.8 3.2a.8.8 0 0 0-1-.9 10.2 10.2 0 1 0 12.9 13a.8.8 0 0 0-.9-1.1Z" />
+          <path d="m17.6 3.4.5 1.5 1.5.5-1.5.5-.5 1.5-.5-1.5-1.5-.5 1.5-.5.5-1.5Z" />
+        </svg>
+        <svg
+          v-else
+          class="theme-toggle-svg"
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+        >
+          <circle cx="12" cy="12" r="4.2" />
+          <path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7" />
+        </svg>
       </button>
       <button
         type="button"
@@ -102,16 +119,17 @@ const favoritesAriaLabel = computed(() =>
 .fav-toolbar-btn {
   position: relative;
   flex-shrink: 0;
-  width: 36px;
-  height: 32px;
+  width: 44px;
+  height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
   margin: 0;
   padding: 0;
   border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg-card);
+  border-radius: 14px;
+  background: linear-gradient(145deg, var(--bg-card), var(--surface-muted));
+  box-shadow: 0 5px 16px rgba(15, 23, 42, 0.08);
   color: var(--text-muted);
   cursor: pointer;
   transition: background 0.15s, color 0.15s, border-color 0.15s;
@@ -177,14 +195,15 @@ html.theme-light .fav-toolbar-btn.active {
 
 .theme-toggle {
   flex-shrink: 0;
-  width: 36px;
-  height: 32px;
+  width: 44px;
+  height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
   border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg-card);
+  border-radius: 14px;
+  background: linear-gradient(145deg, var(--bg-card), var(--surface-muted));
+  box-shadow: 0 5px 16px rgba(15, 23, 42, 0.08);
   color: var(--text-muted);
   cursor: pointer;
   transition: background 0.15s, color 0.15s, border-color 0.15s;
@@ -200,27 +219,16 @@ html.theme-light .fav-toolbar-btn.active {
   outline-offset: 2px;
 }
 
-.theme-toggle-icon {
-  width: 18px;
-  height: 18px;
-  background: currentColor;
-  mask-size: contain;
-  mask-repeat: no-repeat;
-  mask-position: center;
-  -webkit-mask-size: contain;
-  -webkit-mask-repeat: no-repeat;
-  -webkit-mask-position: center;
+.theme-toggle-svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
-
-.theme-toggle-icon[data-theme='dark'] {
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='white' viewBox='0 0 24 24'%3E%3Cpath d='M12 7c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5zM2 13h2c.55 0 1-.45 1-1s-.45-1-1-1H2c-.55 0-1 .45-1 1s.45 1 1 1zm18 0h2c.55 0 1-.45 1-1s-.45-1-1-1h-2c-.55 0-1 .45-1 1s.45 1 1 1zM11 2v2c0 .55.45 1 1 1s1-.45 1-1V2c0-.55-.45-1-1-1s-1 .45-1 1zm0 18v2c0 .55.45 1 1 1s1-.45 1-1v-2c0-.55-.45-1-1-1s-1 .45-1 1zM5.99 4.58a.996.996 0 00-1.41 0 .996.996 0 000 1.41l1.06 1.06c.39.39 1.03.39 1.41 0s.39-1.03 0-1.41L5.99 4.58zm12.37 12.37a.996.996 0 00-1.41 0 .996.996 0 000 1.41l1.06 1.06c.39.39 1.03.39 1.41 0s.39-1.03 0-1.41l-1.06-1.06zM7.05 18.36l1.06 1.06c.39.39 1.03.39 1.41 0s.39-1.03 0-1.41l-1.06-1.06a.996.996 0 00-1.41 0c-.38.39-.39 1.03 0 1.41zM19.07 4.93l-1.06 1.06c-.39.39-1.03.39-1.41 0s-.39-1.03 0-1.41l1.06-1.06c.39-.39 1.03-.39 1.41 0 .39.39.39 1.02 0 1.41z'/%3E%3C/svg%3E");
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='white' viewBox='0 0 24 24'%3E%3Cpath d='M12 7c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5zM2 13h2c.55 0 1-.45 1-1s-.45-1-1-1H2c-.55 0-1 .45-1 1s.45 1 1 1zm18 0h2c.55 0 1-.45 1-1s-.45-1-1-1h-2c-.55 0-1 .45-1 1s.45 1 1 1zM11 2v2c0 .55.45 1 1 1s1-.45 1-1V2c0-.55-.45-1-1-1s-1 .45-1 1zm0 18v2c0 .55.45 1 1 1s1-.45 1-1v-2c0-.55-.45-1-1-1s-1 .45-1 1zM5.99 4.58a.996.996 0 00-1.41 0 .996.996 0 000 1.41l1.06 1.06c.39.39 1.03.39 1.41 0s.39-1.03 0-1.41L5.99 4.58zm12.37 12.37a.996.996 0 00-1.41 0 .996.996 0 000 1.41l1.06 1.06c.39.39 1.03.39 1.41 0s.39-1.03 0-1.41l-1.06-1.06zM7.05 18.36l1.06 1.06c.39.39 1.03.39 1.41 0s.39-1.03 0-1.41l-1.06-1.06a.996.996 0 00-1.41 0c-.38.39-.39 1.03 0 1.41zM19.07 4.93l-1.06 1.06c-.39.39-1.03.39-1.41 0s-.39-1.03 0-1.41l1.06-1.06c.39-.39 1.03-.39 1.41 0 .39.39.39 1.02 0 1.41z'/%3E%3C/svg%3E");
-}
-
-.theme-toggle-icon[data-theme='light'] {
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='white' viewBox='0 0 24 24'%3E%3Cpath d='M12.34 2.02c.12-.01.24 0 .35.08.23.14.31.42.2.65A9.96 9.96 0 0119 12c0 5.52-4.48 10-10 10-2.11 0-4.07-.65-5.69-1.76-.27-.18-.34-.55-.17-.82.91-1.47 1.43-3.21 1.43-5.07 0-3.86-2.55-7.12-6.07-8.19-.29-.08-.45-.38-.36-.67.08-.29.38-.45.67-.36 1.02.29 2.04.65 3.03 1.07.79.35 1.67.18 2.26-.43 1.31-1.31 3.04-2.18 4.93-2.47z'/%3E%3C/svg%3E");
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='white' viewBox='0 0 24 24'%3E%3Cpath d='M12.34 2.02c.12-.01.24 0 .35.08.23.14.31.42.2.65A9.96 9.96 0 0119 12c0 5.52-4.48 10-10 10-2.11 0-4.07-.65-5.69-1.76-.27-.18-.34-.55-.17-.82.91-1.47 1.43-3.21 1.43-5.07 0-3.86-2.55-7.12-6.07-8.19-.29-.08-.45-.38-.36-.67.08-.29.38-.45.67-.36 1.02.29 2.04.65 3.03 1.07.79.35 1.67.18 2.26-.43 1.31-1.31 3.04-2.18 4.93-2.47z'/%3E%3C/svg%3E");
-}
+.theme-toggle:active, .fav-toolbar-btn:active { transform: scale(0.96); }
 
 .settings-entry-icon {
   width: 18px;

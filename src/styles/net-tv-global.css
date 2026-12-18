@@ -83,11 +83,14 @@ html.netradio-desktop .app-canvas {
   .card-provider { font-size: 11px !important; }
   .card-desc { font-size: 12px !important; word-break: break-word; }
   .card-fav { width: 36px !important; height: 36px !important; top: 50% !important; transform: translateY(-50%); }
-  .player-bar { grid-template-columns: minmax(0,1fr) auto !important; column-gap: 8px !important; padding: 6px 10px !important; }
+  .player-bar { grid-template-columns: minmax(0,1fr) auto auto !important; column-gap: 8px !important; padding: 6px 10px !important; }
   .now { max-width: none !important; }
   .now-title { font-size: 14px !important; }
   .spectrum-slot, .volume-block input[type='range'] { display: none !important; }
-  .player-bar-end { display: none !important; }
+  .volume-block { width: auto !important; min-width: 0 !important; }
+  .player-bar-end { display: flex !important; }
+  .btn-icon--history { display: none !important; }
+  .btn-check { min-width: 72px !important; }
 }
 
 /* 手机端侧栏抽屉：宽度收窄、点外关闭的遮罩、开关钮贴边 */
