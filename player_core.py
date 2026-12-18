@@ -261,14 +261,14 @@ def play(name, url, seq, keep=False, proxy=None):
             mp.setAudioStreamType(3)
             mp.setWakeMode(ctx, PowerManager.PARTIAL_WAKE_LOCK)
             mp.setDataSource(src)
+            _listeners[:] = [OnPrepared(seq), OnError(seq), OnComplete(seq), OnInfo(seq)]
+            mp.setOnPreparedListener(_listeners[0])
+            mp.setOnErrorListener(_listeners[1])
+            mp.setOnCompletionListener(_listeners[2])
+            mp.setOnInfoListener(_listeners[3])
             with _lock:
                 player = mp
-            mp.prepare()
-            if cur.get('seq') != seq or player is not mp:
-                _release(mp)
-                return
-            mp.start()
-            write_state(state='playing', retries=0, was_playing=True, kind='', err='', quiet_since=0)
+            mp.prepareAsync()
         except Exception as e:
             if cur.get('seq') != seq:
                 return

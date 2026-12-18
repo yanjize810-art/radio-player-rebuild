@@ -96,7 +96,7 @@ android.accept_sdk_license = True
 android.enable_androidx = True
 
 # (list) Android services to declare
-android.services = Player:service.py:foreground
+services = Player:service.py:foreground
 
 # (list) Android activity class to declare, by default PythonActivity
 #android.activity_class_name = org.kivy.android.PythonActivity
