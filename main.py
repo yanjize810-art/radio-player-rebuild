@@ -217,8 +217,13 @@ KV = r'''
                 height: self.minimum_height
                 spacing: dp(8)
 
+            Flat:
+                text: "退出并停止所有下载"
+                bg: 0.45, 0.2, 0.25, 1
+                on_release: root.quit_all()
+
             Label:
-                text: "下载时请保持本 app 开着（可以锁屏）。磁力要先找到种子信息，冷门资源可能很慢或找不到。仅下载可合法获取的内容。"
+                text: "下载在后台服务里进行，锁屏、划掉界面都会继续，通知栏会常驻一条提示。小米/华为等手机请在 设置→应用→BT下载器 里把省电策略设为“无限制”并允许自启动。磁力要先找到种子信息，冷门资源可能很慢或找不到。仅下载可合法获取的内容。"
                 size_hint_y: None
                 text_size: self.width, None
                 height: self.texture_size[1] + dp(10)
@@ -258,27 +263,77 @@ class Root(BoxLayout):
     # ---------- engine ----------
     def boot(self):
         try:
+            if platform == "android":
+                return self.boot_service()
             binary = native_bin("libaria2c.so")
             if not binary:
                 return self.set_status("没找到内置 aria2 引擎")
-            try:
-                import certifi
-                ca = certifi.where()
-            except Exception:
-                ca = None
-            eng = aria.Aria2(binary, os.path.join(self.app.user_data_dir, "aria2"), self.save_dir, ca)
-            ver = eng.version()
-            if ver.startswith("无法运行"):
-                return self.set_status("下载引擎" + ver)
-            trackers = aria.fetch_trackers(log=lambda m: None)
-            eng.start(trackers)
-            self.engine = eng
-            self.set_ready(f"{ver.replace('aria2 version', '引擎 aria2')} 已就绪，tracker {len(trackers)} 个")
-            for u in self.pending:
-                self.add(u)
-            self.pending = []
+            eng = aria.Aria2(binary, os.path.join(self.app.user_data_dir, "aria2"), self.save_dir, None)
+            eng.start(aria.fetch_trackers(log=lambda m: None))
+            self.engine_ready(eng, "引擎已就绪")
         except Exception as e:
             self.set_status(f"引擎启动失败：{e}")
+
+    def boot_service(self):
+        import json, time
+        files = files_dir()
+        state = os.path.join(files, "aria2_state.json")
+        eng = aria.Aria2(None, None, self.save_dir)
+
+        def try_connect():
+            try:
+                with open(state) as f:
+                    st = json.load(f)
+                return eng.connect(st["port"], st["secret"])
+            except Exception:
+                return False
+
+        if not try_connect():
+            binary = native_bin("libaria2c.so")
+            if not binary:
+                return self.set_status("没找到内置 aria2 引擎")
+            ver = aria.Aria2(binary, None, None).version()
+            if ver.startswith("无法运行"):
+                return self.set_status("下载引擎" + ver)
+            try:
+                os.remove(state)
+            except Exception:
+                pass
+            start_service()
+            self.set_status("正在启动后台下载服务…")
+            for _ in range(120):
+                time.sleep(0.5)
+                if try_connect():
+                    break
+            else:
+                log = os.path.join(files, "aria2", "service.log")
+                tail = open(log, encoding="utf-8").read()[-300:] if os.path.exists(log) else ""
+                return self.set_status("后台服务启动失败 " + tail)
+        self.engine_ready(eng, "后台下载服务已运行，锁屏、切到别的 app 都会继续下载")
+
+    def engine_ready(self, eng, msg):
+        self.engine = eng
+        self.set_ready(msg)
+        for u in self.pending:
+            self.add(u)
+        self.pending = []
+
+    def quit_all(self):
+        def job():
+            try:
+                open(os.path.join(files_dir(), "aria2_quit"), "w").close()
+                if self.engine:
+                    self.engine.call("aria2.saveSession")
+                    self.engine.call("aria2.shutdown")
+            except Exception:
+                pass
+            stop_service()
+            self.app_stop()
+        threading.Thread(target=job, daemon=True).start()
+
+    @mainthread
+    def app_stop(self):
+        self.app.stop()
 
     @mainthread
     def set_ready(self, msg):
@@ -433,6 +488,51 @@ def native_bin(name):
     return shutil.which("aria2c")
 
 
+def files_dir():
+    try:
+        from jnius import autoclass
+        PA = autoclass("org.kivy.android.PythonActivity")
+        return PA.mActivity.getFilesDir().getAbsolutePath()
+    except Exception:
+        return os.path.expanduser("~/.btdl")
+
+
+def start_service():
+    from jnius import autoclass
+    PA = autoclass("org.kivy.android.PythonActivity")
+    S = autoclass("org.yanjize.btdownloader.ServiceAria2")
+    S.start(PA.mActivity, "", "BT 下载器", "后台下载中，点开查看进度", "")
+
+
+def stop_service():
+    try:
+        from jnius import autoclass
+        PA = autoclass("org.kivy.android.PythonActivity")
+        S = autoclass("org.yanjize.btdownloader.ServiceAria2")
+        S.stop(PA.mActivity)
+    except Exception as e:
+        print("stop service", e)
+
+
+def ask_battery_whitelist():
+    try:
+        from jnius import autoclass
+        PA = autoclass("org.kivy.android.PythonActivity")
+        Ctx = autoclass("android.content.Context")
+        act = PA.mActivity
+        pm = act.getSystemService(Ctx.POWER_SERVICE)
+        pkg = act.getPackageName()
+        if not pm.isIgnoringBatteryOptimizations(pkg):
+            Intent = autoclass("android.content.Intent")
+            Settings = autoclass("android.provider.Settings")
+            Uri = autoclass("android.net.Uri")
+            it = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+            it.setData(Uri.parse("package:" + pkg))
+            act.startActivity(it)
+    except Exception as e:
+        print("battery", e)
+
+
 def default_dir(app):
     if platform == "android":
         for d in ["/storage/emulated/0/Download", "/sdcard/Download"]:
@@ -480,7 +580,12 @@ class BtApp(App):
         if platform == "android":
             try:
                 from android.permissions import request_permissions, Permission
-                request_permissions([Permission.WRITE_EXTERNAL_STORAGE, Permission.READ_EXTERNAL_STORAGE])
+                perms = [Permission.WRITE_EXTERNAL_STORAGE, Permission.READ_EXTERNAL_STORAGE]
+                try:
+                    perms.append(Permission.POST_NOTIFICATIONS)
+                except Exception:
+                    pass
+                request_permissions(perms)
             except Exception:
                 pass
         r = Root(self)
@@ -495,7 +600,7 @@ class BtApp(App):
                 activity.bind(on_new_intent=self.on_new_intent)
             except Exception as e:
                 print("intent", e)
-            self.wakelock(True)
+            Clock.schedule_once(lambda dt: ask_battery_whitelist(), 3)
         return r
 
     @mainthread
@@ -524,7 +629,7 @@ class BtApp(App):
         return True
 
     def on_stop(self):
-        if self.root and self.root.engine:
+        if platform != "android" and self.root and self.root.engine:
             self.root.engine.stop()
 
 

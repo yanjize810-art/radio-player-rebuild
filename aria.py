@@ -107,6 +107,11 @@ class Aria2:
                 continue
         raise RuntimeError("aria2 启动超时")
 
+    def connect(self, port, secret):
+        self.port, self.secret = port, secret
+        self.call("aria2.getVersion")
+        return True
+
     def call(self, method, *params):
         body = {"jsonrpc": "2.0", "id": "1", "method": method, "params": [f"token:{self.secret}", *params]}
         r = self.sess.post(f"http://127.0.0.1:{self.port}/jsonrpc", data=json.dumps(body), timeout=8)
