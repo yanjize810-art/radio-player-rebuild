@@ -401,46 +401,63 @@ function isHls (station, url) {
 /**
  * 绑定 audio 元素：直链设 src；HLS 用 hls.js attachMedia，fatal 错误时提示并销毁实例。
  */
+function fallbackUrls (url) {
+  const list = [url]
+  const add = (u) => { if (u && !list.includes(u)) list.push(u) }
+  // 蜻蜓双域名互换
+  add(url.replace('lhttp.qtfm.cn', 'lhttp.qingting.fm'))
+  add(url.replace('lhttp.qingting.fm', 'lhttp.qtfm.cn'))
+  // 蜻蜓 MP3 <-> HLS 互换
+  const m = url.match(/live\/(\d+)\/(\d+)k\.mp3/)
+  if (m) add(`https://ls-hw.qtfm.cn/live/${m[1]}/${m[2]}k.m3u8`)
+  const h = url.match(/live\/(\d+)\/(\d+)k\.m3u8/)
+  if (h) add(`https://lhttp.qtfm.cn/live/${h[1]}/${h[2]}k.mp3`)
+  // http <-> https 互换
+  if (url.startsWith('http://')) add('https://' + url.slice(7))
+  return list
+}
+
 function attachStream (station) {
+  const url = streamUrl(station)
+  if (!url) { playError.value = '该电台没有有效播放地址'; return }
+  tryUrls(station, fallbackUrls(url), 0)
+}
+
+function tryUrls (station, urls, idx) {
   destroyHls()
   playError.value = ''
   const audio = audioRef.value
   if (!audio) return
-
-  const url = streamUrl(station)
-  if (!url) {
-    playError.value = '该电台没有有效播放地址'
-    return
+  const url = urls[idx]
+  const next = () => {
+    if (idx + 1 < urls.length) tryUrls(station, urls, idx + 1)
+    else playError.value = '播放失败：国内台请关掉 VPN，国外台请打开 VPN，再点播放'
   }
-
-  const vol = muted.value ? 0 : Math.min(1, volumePercent.value / 100)
-  audio.volume = vol
-
-  if (isHls(station, url)) {
+  audio.volume = muted.value ? 0 : Math.min(1, volumePercent.value / 100)
+  let settled = false
+  const onErr = () => { if (!settled) { settled = true; cleanup(); next() } }
+  const onOk = () => { settled = true; cleanup() }
+  const cleanup = () => {
+    audio.removeEventListener('error', onErr)
+    audio.removeEventListener('playing', onOk)
+  }
+  audio.addEventListener('error', onErr)
+  audio.addEventListener('playing', onOk)
+  if (isHls(station, url) || /\.m3u8(\?|$)/i.test(url)) {
     if (Hls.isSupported()) {
-      hlsInstance = new Hls({
-        enableWorker: true,
-        lowLatencyMode: true
-      })
+      hlsInstance = new Hls({ enableWorker: true, lowLatencyMode: true })
       hlsInstance.loadSource(url)
       hlsInstance.attachMedia(audio)
-      hlsInstance.on(Hls.Events.ERROR, (_, data) => {
-        if (data.fatal) {
-          playError.value = '无法播放此 HLS 流（可能地区或网络限制）'
-          destroyHls()
-        }
-      })
+      hlsInstance.on(Hls.Events.ERROR, (_, data) => { if (data.fatal) onErr() })
     } else if (audio.canPlayType('application/vnd.apple.mpegurl')) {
       audio.src = url
-    } else {
-      playError.value = '当前浏览器不支持 HLS 播放'
-    }
+    } else { onErr(); return }
   } else {
     audio.src = url
   }
-
   audio.play().catch(() => {
-    playError.value = '无法自动播放，请点击播放或检查网络'
+    // play() 被拒可能是流加载失败；等 error 事件或超时再切备用地址
+    setTimeout(() => { if (!settled && audio.paused) onErr() }, 4000)
   })
 }
 
