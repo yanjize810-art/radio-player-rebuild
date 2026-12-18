@@ -115,8 +115,38 @@ def s_tpb(q, sess, timeout):
     return out
 
 
+def s_btdig(q, sess, timeout):
+    import html as _h
+    r = sess.get("https://btdig.com/search", params={"q": q, "order": "0"}, timeout=timeout)
+    r.raise_for_status()
+    t = r.text
+    if "one_result" not in t:
+        if "One more step" in t or "captcha" in t.lower():
+            raise RuntimeError("网站要求人机验证，换个代理节点再试")
+        return []
+    out = []
+    for blk in t.split('class="one_result"')[1:]:
+        m = re.search(r'href="(magnet:\?xt=urn:btih:([0-9a-fA-F]{40})[^"]*)"', blk)
+        if not m:
+            continue
+        nm = re.search(r'class="torrent_name"[^>]*>.*?<a[^>]*>(.*?)</a>', blk, re.S)
+        name = _h.unescape(re.sub(r"<[^>]+>", "", nm.group(1))).strip() if nm else ""
+        sz = re.search(r'class="torrent_size"[^>]*>([^<]+)<', blk)
+        age = re.search(r'class="torrent_age"[^>]*>([^<]+)<', blk)
+        size = parse_size((sz.group(1) if sz else "").replace("\xa0", " ").replace("B", "B"))
+        out.append(_item(name, m.group(2), size, 0, 0, (age.group(1).strip() if age else ""), "BTDigg",
+                         _h.unescape(m.group(1))))
+    return out
+
+
+def relevant(name, q):
+    n = (name or "").lower().replace(".", " ").replace("_", " ")
+    toks = [x for x in re.split(r"\s+", q.lower().replace(".", " ")) if x]
+    return all(t in n for t in toks)
+
+
 def parse_size(t):
-    m = re.match(r"([\d.]+)\s*([KMGT]?i?B)", t or "")
+    m = re.search(r"([\d.]+)\s*([KMGT]?i?B)", t or "")
     if not m:
         return 0
     mul = {"B": 1, "KiB": 1024, "MiB": 1024**2, "GiB": 1024**3, "TiB": 1024**4,
@@ -131,7 +161,8 @@ def _rfc_date(t):
         return ""
 
 
-SOURCES = [("Knaben 聚合", s_knaben), ("Torrents-CSV", s_tcsv), ("Nyaa 动漫", s_nyaa), ("海盗湾", s_tpb)]
+SOURCES = [("Knaben 聚合", s_knaben), ("BTDigg 中文多", s_btdig), ("Nyaa 动漫", s_nyaa),
+           ("海盗湾", s_tpb), ("Torrents-CSV", s_tcsv)]
 
 
 def search(q, enabled, proxy=None, timeout=20, log=print):
@@ -144,10 +175,12 @@ def search(q, enabled, proxy=None, timeout=20, log=print):
     def run(name, fn):
         t0 = time.time()
         try:
-            r = fn(q, sess, timeout)
+            raw = fn(q, sess, timeout)
+            r = [x for x in raw if relevant(x["name"], q)]
             with lock:
                 results.extend(r)
-            log(f"[+] {name}: {len(r)} 条（{time.time() - t0:.1f} 秒）")
+            drop = len(raw) - len(r)
+            log(f"[+] {name}: {len(r)} 条" + (f"（滤掉不相关 {drop}）" if drop else "") + f"（{time.time() - t0:.1f} 秒）")
         except Exception as e:
             log(f"[!] {name} 失败: {type(e).__name__}: {str(e)[:120]}")
 

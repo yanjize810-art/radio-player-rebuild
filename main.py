@@ -338,7 +338,7 @@ class Root(BoxLayout):
         if res:
             self.status = f"「{q}」共 {len(res)} 条。{detail}"
         else:
-            hint = "，多半是没开代理" if all("失败" in x for x in self.logs) else ""
+            hint = "，多半是没开代理" if all("失败" in x for x in self.logs) else "，这些源里没有，试试英文片名或换个关键词"
             self.status = f"没搜到结果{hint}。{detail}"
         self.resort()
 
