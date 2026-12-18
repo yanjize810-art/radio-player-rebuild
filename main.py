@@ -484,19 +484,6 @@ KV = """
                 text: "90分"
                 group: "sleep"
                 on_release: app.root.set_sleep(90)
-        Label:
-            text: "代理（电台库或海外台连不上时填，如 7890；留空直连）"
-            font_size: sp(12)
-            color: MUTED
-            size_hint_y: None
-            height: dp(20)
-            text_size: self.size
-            halign: "left"
-        Field:
-            text: app.root.proxy_text
-            hint_text: "http://127.0.0.1:7890"
-            font_size: sp(13)
-            on_text: app.root.proxy_text = self.text
 """
 
 
@@ -634,7 +621,8 @@ class Root(BoxLayout):
         self.seq = int(time.time())
         self.favs = self.load_json('favs.json', [])
         self.last = self.load_json('last.json', None)
-        self.proxy_text = self.load_json('proxy.json', '')
+        self.proxy_text = ''
+        self.save_json('proxy.json', '')
         self.detail = None
         self.tab_btns = []
         for i, (name, flt) in enumerate(TABS):
