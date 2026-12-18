@@ -161,7 +161,7 @@ android.usesCleartextTraffic = True
 
 # (str) python-for-android branch to use, if not master, useful to test
 # not yet merged features.
-#p4a.branch = master
+p4a.branch = v2024.01.21
 
 # (str) OUYA Console category. Should be one of GAME or APP
 #p4a.ouya_category = APP
