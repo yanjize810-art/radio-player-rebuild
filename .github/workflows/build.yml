@@ -63,7 +63,9 @@ jobs:
           "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --version || true
           ls "$SDK_ROOT/build-tools"
 
-      - name: Build debug APK
+      - name: Decode app icon
+        run: base64 -d icon.png.b64 > icon.png
+        - name: Build debug APK
         run: buildozer android debug
         env:
           BUILDOZER_WARN_ON_ROOT: '0'
