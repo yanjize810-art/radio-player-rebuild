@@ -65,7 +65,7 @@ jobs:
 
       - name: Decode app icon
         run: base64 -d icon.png.b64 > icon.png
-        - name: Build debug APK
+      - name: Build debug APK
         run: buildozer android debug
         env:
           BUILDOZER_WARN_ON_ROOT: '0'
