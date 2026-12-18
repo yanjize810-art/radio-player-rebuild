@@ -89,3 +89,25 @@ html.netradio-desktop .app-canvas {
   .spectrum-slot, .volume-block input[type='range'] { display: none !important; }
   .player-bar-end { display: none !important; }
 }
+
+/* 手机端侧栏抽屉：宽度收窄、点外关闭的遮罩、开关钮贴边 */
+.sidebar-backdrop { display: none; }
+@media (max-width: 768px) {
+  .app:not(.sidebar-collapsed) .sidebar, .app:not(.sidebar-collapsed) aside {
+    width: 72vw; max-width: 300px;
+  }
+  .sidebar-backdrop {
+    display: block; position: fixed; inset: 0; z-index: 55;
+    background: rgba(0, 0, 0, 0.35);
+  }
+  .sidebar-toggle { left: 0 !important; z-index: 61; }
+  .app:not(.sidebar-collapsed) .sidebar-toggle { left: min(72vw, 300px) !important; }
+}
+
+/* 手机端顶部状态栏安全区：顶栏不被时间/电量遮挡 */
+@media (max-width: 768px) {
+  .app {
+    padding-top: max(env(safe-area-inset-top, 0px), 30px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+}

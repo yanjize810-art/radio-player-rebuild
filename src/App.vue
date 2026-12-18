@@ -9,6 +9,12 @@
         @select-country="onSelectCountry"
         @select-all-stations="onSelectAllStations"
       />
+      <div
+        v-if="sidebarOpen"
+        class="sidebar-backdrop"
+        aria-hidden="true"
+        @click="sidebarOpen = false"
+      />
       <main class="main">
         <audio
           ref="audioRef"
@@ -484,14 +490,20 @@ watch([volumePercent, muted], () => {
   audio.volume = muted.value ? 0 : Math.min(1, volumePercent.value / 100)
 })
 
+function closeSidebarOnMobile () {
+  if (window.innerWidth <= 768) sidebarOpen.value = false
+}
+
 function onSelectAllStations () {
   activeNavKey.value = 'all'
   query.value = ''
+  closeSidebarOnMobile()
 }
 
 function onSelectCountry ({ code, navKey }) {
   activeNavKey.value = navKey
   query.value = ''
+  closeSidebarOnMobile()
   loadStationsByCountry(code)
 }
 
