@@ -73,3 +73,19 @@ html.netradio-desktop .app-canvas {
   }
   button, a, input, select { min-height: 40px; }
 }
+
+/* 手机竖屏：电台单列大卡片，文字横排；底栏去频谱/音量滑杆防重叠 */
+@media (max-width: 768px) {
+  .grid { grid-template-columns: 1fr !important; gap: 6px; }
+  .card { padding: 10px 44px 10px 10px !important; align-items: center !important; }
+  .card-avatar { width: 44px !important; height: 44px !important; }
+  .card-name { font-size: 15px !important; line-height: 1.35 !important; word-break: break-word; }
+  .card-provider { font-size: 11px !important; }
+  .card-desc { font-size: 12px !important; word-break: break-word; }
+  .card-fav { width: 36px !important; height: 36px !important; top: 50% !important; transform: translateY(-50%); }
+  .player-bar { grid-template-columns: minmax(0,1fr) auto !important; column-gap: 8px !important; padding: 6px 10px !important; }
+  .now { max-width: none !important; }
+  .now-title { font-size: 14px !important; }
+  .spectrum-slot, .volume-block input[type='range'] { display: none !important; }
+  .player-bar-end { display: none !important; }
+}
