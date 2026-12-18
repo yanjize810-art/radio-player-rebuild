@@ -588,6 +588,13 @@ class BtApp(App):
                 request_permissions(perms)
             except Exception:
                 pass
+        if platform == "android":
+            try:
+                # 必须在主线程里加载 app 自己的 Java 类，子线程的类加载器找不到它
+                from jnius import autoclass
+                autoclass("org.yanjize.btdownloader.ServiceAria2")
+            except Exception as e:
+                print("preload service class", e)
         r = Root(self)
         if platform == "android":
             try:
