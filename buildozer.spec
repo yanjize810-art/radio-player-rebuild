@@ -47,7 +47,7 @@ orientation = portrait
 android.permissions = INTERNET,ACCESS_NETWORK_STATE,ACCESS_WIFI_STATE,FOREGROUND_SERVICE,FOREGROUND_SERVICE_MEDIA_PLAYBACK,POST_NOTIFICATIONS,REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,WAKE_LOCK
 
 # (int) Target Android API, should be as high as possible.
-android.api = 33
+android.api = 34
 
 # (int) Minimum API required. Your application will not run on devices with Android API lower than this value.
 android.minapi = 24
@@ -57,7 +57,6 @@ android.minapi = 24
 
 # (str) Android NDK version to use
 android.ndk = 25b
-android.build_tools_version = 34.0.0
 android.skip_update = True
 
 # (bool) Use --private data storage (True) or --dir public storage (False)
@@ -67,7 +66,7 @@ android.skip_update = True
 #android.ndk_path =
 
 # (str) Android SDK directory (if empty, it will be automatically downloaded.)
-#android.sdk_path =
+android.sdk_path = /usr/local/lib/android/sdk
 
 # (str) ANT directory (if empty, it will be automatically downloaded.)
 #android.ant_path =
