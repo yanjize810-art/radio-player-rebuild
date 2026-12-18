@@ -53,15 +53,22 @@ jobs:
           yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-33" "build-tools;34.0.0"
           mkdir -p "$SDK_ROOT/tools/bin"
           ln -sf "$SDKMANAGER" "$SDK_ROOT/tools/bin/sdkmanager"
-          mkdir -p "$SDK_ROOT/cmdline-tools/latest/bin"
-          ln -sf "$SDKMANAGER" "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          rm -rf "$SDK_ROOT/cmdline-tools/latest"
+          mkdir -p "$SDK_ROOT/cmdline-tools"
+          cp -r "$(dirname "$(dirname "$SDKMANAGER")")" "$SDK_ROOT/cmdline-tools/latest"
+          rm -f "$SDK_ROOT/tools/bin/sdkmanager"
+          printf '#!/bin/sh\nexec "%s/cmdline-tools/latest/bin/sdkmanager" "$@"\n' "$SDK_ROOT" > "$SDK_ROOT/tools/bin/sdkmanager"
+          chmod +x "$SDK_ROOT/tools/bin/sdkmanager" "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
           ls -l "$SDK_ROOT/tools/bin/sdkmanager" "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --version || true
           ls "$SDK_ROOT/build-tools"
 
       - name: Build debug APK
         run: buildozer android debug
         env:
           BUILDOZER_WARN_ON_ROOT: '0'
+          ANDROID_HOME: /home/runner/.buildozer/android/platform/android-sdk
+          ANDROID_SDK_ROOT: /home/runner/.buildozer/android/platform/android-sdk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
