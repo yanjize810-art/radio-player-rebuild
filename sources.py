@@ -65,7 +65,7 @@ def _item(name, h, size, seeders, leechers, date, src, magnet=None):
 
 def s_knaben(q, sess, timeout):
     body = {"search_type": "100%", "search_field": "title", "query": q, "order_by": "seeders",
-            "order_direction": "desc", "size": 100, "hide_unsafe": True, "hide_xxx": True}
+            "order_direction": "desc", "size": 100, "hide_unsafe": True, "hide_xxx": False}
     r = sess.post("https://api.knaben.org/v1", json=body, timeout=timeout)
     r.raise_for_status()
     out = []
@@ -89,8 +89,12 @@ def s_tcsv(q, sess, timeout):
     return out
 
 
-def s_nyaa(q, sess, timeout):
-    r = sess.get("https://nyaa.si/", params={"page": "rss", "q": q}, timeout=timeout)
+def s_sukebei(q, sess, timeout):
+    return s_nyaa(q, sess, timeout, "https://sukebei.nyaa.si/", "Sukebei")
+
+
+def s_nyaa(q, sess, timeout, base="https://nyaa.si/", label="Nyaa"):
+    r = sess.get(base, params={"page": "rss", "q": q}, timeout=timeout)
     r.raise_for_status()
     ns = {"nyaa": "https://nyaa.si/xmlns/nyaa"}
     out = []
@@ -98,7 +102,7 @@ def s_nyaa(q, sess, timeout):
         g = lambda k: (it.findtext(k, default="", namespaces=ns) or "").strip()
         size_txt = g("nyaa:size")
         out.append(_item(g("title"), g("nyaa:infoHash"), parse_size(size_txt), g("nyaa:seeders"),
-                         g("nyaa:leechers"), _rfc_date(g("pubDate")), "Nyaa"))
+                         g("nyaa:leechers"), _rfc_date(g("pubDate")), label))
     return out
 
 
@@ -139,6 +143,78 @@ def s_btdig(q, sess, timeout):
     return out
 
 
+def s_bitsearch(q, sess, timeout):
+    import html as _h
+    r = sess.get("https://bitsearch.eu/search", params={"q": q}, timeout=timeout)
+    r.raise_for_status()
+    out = []
+    for blk in r.text.split("torrent-result-card")[1:]:
+        m = re.search(r'magnet:\?xt(?:=|&#x3D;)urn:btih:([0-9A-Fa-f]{40})', blk)
+        if not m:
+            continue
+        nm = re.search(r'data-listed-torrent="[^"]*"[^>]*>\s*(.*?)\s*</a>', blk, re.S)
+        name = _h.unescape(re.sub(r"<[^>]+>", "", nm.group(1))).strip() if nm else ""
+        sz = re.search(r'fa-download"></i>\s*<span>([^<]+)</span>', blk)
+        dt = re.search(r'fa-calendar"></i>\s*<span>([^<]+)</span>', blk)
+        se = re.search(r'data-swarm-field="seeders">(\d+)', blk)
+        le = re.search(r'data-swarm-field="leechers">(\d+)', blk)
+        d = ""
+        if dt:
+            p = dt.group(1).strip().split("/")
+            d = f"{p[2]}-{int(p[0]):02d}-{int(p[1]):02d}" if len(p) == 3 else dt.group(1)
+        out.append(_item(name, m.group(1), parse_size(sz.group(1) if sz else ""),
+                         se.group(1) if se else 0, le.group(1) if le else 0, d, "BitSearch"))
+    return out
+
+
+def s_yts(q, sess, timeout):
+    r = sess.get("https://yts.lt/api/v2/list_movies.json", params={"query_term": q, "limit": 50}, timeout=timeout)
+    r.raise_for_status()
+    out = []
+    for mv in (r.json().get("data") or {}).get("movies") or []:
+        for t in mv.get("torrents") or []:
+            name = f"{mv.get('title_long')} [{t.get('quality')} {t.get('type', '')} {t.get('video_codec', '')}] YTS"
+            out.append(_item(name, t.get("hash"), t.get("size_bytes"), t.get("seeds"), t.get("peers"),
+                             (t.get("date_uploaded") or "")[:10], "YTS 电影"))
+    return out
+
+
+def s_dmhy(q, sess, timeout):
+    r = sess.get("https://share.dmhy.org/topics/rss/rss.xml", params={"keyword": q}, timeout=timeout)
+    r.raise_for_status()
+    out = []
+    for it in ET.fromstring(r.content).iter("item"):
+        enc = it.find("enclosure")
+        mg = enc.get("url") if enc is not None else ""
+        m = re.search(r"btih:([0-9A-Za-z]{32,40})", mg or "")
+        if not m:
+            continue
+        h = m.group(1)
+        if len(h) == 32:
+            import base64
+            h = base64.b32decode(h.upper()).hex()
+        out.append(_item((it.findtext("title") or "").strip(), h, 0, 0, 0,
+                         _rfc_date(it.findtext("pubDate") or ""), "动漫花园"))
+    return out
+
+
+def s_mikan(q, sess, timeout):
+    r = sess.get("https://mikanani.me/RSS/Search", params={"searchstr": q}, timeout=timeout)
+    r.raise_for_status()
+    out = []
+    ns = "{https://mikanani.me/0.1/}"
+    for it in ET.fromstring(r.content).iter("item"):
+        link = it.findtext("link") or ""
+        m = re.search(r"([0-9a-f]{40})", link)
+        if not m:
+            continue
+        tor = it.find(ns + "torrent")
+        size = tor.findtext(ns + "contentLength") if tor is not None else 0
+        d = (tor.findtext(ns + "pubDate") or "")[:10] if tor is not None else ""
+        out.append(_item((it.findtext("title") or "").strip(), m.group(1), size, 0, 0, d, "蜜柑计划"))
+    return out
+
+
 def relevant(name, q):
     n = (name or "").lower().replace(".", " ").replace("_", " ")
     toks = [x for x in re.split(r"\s+", q.lower().replace(".", " ")) if x]
@@ -161,8 +237,9 @@ def _rfc_date(t):
         return ""
 
 
-SOURCES = [("Knaben 聚合", s_knaben), ("BTDigg 中文多", s_btdig), ("Nyaa 动漫", s_nyaa),
-           ("海盗湾", s_tpb), ("Torrents-CSV", s_tcsv)]
+SOURCES = [("Knaben 聚合", s_knaben), ("BitSearch", s_bitsearch), ("BTDigg 中文多", s_btdig),
+           ("海盗湾", s_tpb), ("YTS 电影", s_yts), ("Torrents-CSV", s_tcsv),
+           ("Nyaa 动漫", s_nyaa), ("动漫花园", s_dmhy), ("蜜柑计划", s_mikan), ("Sukebei 成人", s_sukebei)]
 
 
 def search(q, enabled, proxy=None, timeout=20, log=print):

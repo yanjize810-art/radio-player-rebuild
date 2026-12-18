@@ -222,7 +222,7 @@ KV = r'''
                 on_release: root.show_more()
 
             Label:
-                text: "仅用于搜索可合法下载的公开资源。国内多数源需开代理。"
+                text: "国内多数源要开代理。BTDigg 提示验证就换个节点。"
                 size_hint_y: None
                 height: dp(30)
                 font_size: sp(11)
