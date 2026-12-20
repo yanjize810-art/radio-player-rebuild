@@ -260,7 +260,15 @@ def play(name, url, seq, keep=False, proxy=None):
             mp = MediaPlayer()
             mp.setAudioStreamType(3)
             mp.setWakeMode(ctx, PowerManager.PARTIAL_WAKE_LOCK)
-            mp.setDataSource(src)
+            try:
+                HashMap = autoclass('java.util.HashMap')
+                hdrs = HashMap()
+                hdrs.put('User-Agent', 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36')
+                hdrs.put('Referer', 'https://www.qingting.fm/')
+                Uri = autoclass('android.net.Uri')
+                mp.setDataSource(ctx, Uri.parse(src), hdrs)
+            except Exception:
+                mp.setDataSource(src)
             with _lock:
                 player = mp
             mp.prepare()

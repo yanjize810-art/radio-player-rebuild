@@ -89,6 +89,12 @@ BUILTIN = [
              'https://lhttp.qtfm.cn/live/1910/64k.mp3', '新疆'),
     _station('9f746b61-16e5-4d0b-b9b9-5ff985ff85b1', 'AsiaFM亚洲经典台',
              'https://lhttp.qingting.fm/live/5021912/64k.mp3', '香港'),
+    _station('story-ajmide', '故事广播-阿基米德故事会',
+             'https://lhttp.qtfm.cn/live/20500182/64k.mp3', '故事'),
+    _station('story-hefei', '合肥故事广播',
+             'https://lhttp.qtfm.cn/live/1961/64k.mp3', '故事'),
+    _station('story-horror', '恐怖在線（周一至周五23:11）',
+             'https://acast01.kolorboxlab.com/radio/8010/radio.mp3', '故事'),
 ]
 
 
