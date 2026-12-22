@@ -26,7 +26,7 @@ import java.util.concurrent.Executors;
 
 public class MainActivity extends AppCompatActivity {
     static final String[][] CATS = {
-            {"news", "新闻"}, {"general", "综合"}, {"entertainment", "娱乐"}, {"movies", "电影"},
+            {"horror", "恐怖惊悚"}, {"news", "新闻"}, {"general", "综合"}, {"entertainment", "娱乐"}, {"movies", "电影"},
             {"series", "电视剧"}, {"music", "音乐"}, {"sports", "体育"}, {"documentary", "纪录片"},
             {"kids", "少儿"}, {"animation", "动画"}, {"education", "教育"}, {"science", "科学"},
             {"culture", "文化"}, {"travel", "旅游"}, {"cooking", "美食"}, {"lifestyle", "生活"},
@@ -208,9 +208,11 @@ public class MainActivity extends AppCompatActivity {
             try {
                 String text;
                 if (m.equals("country")) text = Net.fetchIptv(ctx, "iptv/countries/" + cc + ".m3u", force);
+                else if (m.equals("cat") && cat.equals("horror")) text = Net.fetchIptv(ctx, "iptv/index.m3u", force);
                 else if (m.equals("cat")) text = Net.fetchIptv(ctx, "iptv/categories/" + cat + ".m3u", force);
                 else text = Net.fetchUrl(ctx, custom);
                 res = Net.parseM3u(text);
+                if (m.equals("cat") && cat.equals("horror")) res = horror(res);
             } catch (Exception e) {
                 String msg = String.valueOf(e.getMessage());
                 err = msg.contains("404") ? "这里暂时没有频道" : "列表加载失败：" + msg + "。国内一般要开梯子再点“刷新”。";
@@ -224,6 +226,28 @@ public class MainActivity extends AppCompatActivity {
                 filter();
             });
         });
+    }
+
+    static final java.util.regex.Pattern HORROR = java.util.regex.Pattern.compile(
+            "horror|terror|thriller|scream|fear|suspense|mystery|paranormal|zombie|uzhas|chiller|恐怖|惊悚|驚悚|灵异|靈異|鬼|悬疑|懸疑",
+            java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    static List<Channel> horror(List<Channel> in) {
+        List<Channel> out = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (Channel c : in) {
+            String n = c.name;
+            if (!HORROR.matcher(n).find()) continue;
+            if (n.toLowerCase(Locale.ROOT).contains("science theater")) continue;
+            if (seen.add(c.url)) out.add(c);
+        }
+        // Chinese-language ones first
+        List<Channel> zh = new ArrayList<>(), rest = new ArrayList<>();
+        for (Channel c : out) {
+            if (c.name.matches(".*[\\u4e00-\\u9fa5].*")) zh.add(c); else rest.add(c);
+        }
+        zh.addAll(rest);
+        return zh;
     }
 
     void filter() {
